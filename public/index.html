@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Doc Flow Visualiser</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #ffffff;
+      --bg2:       #f7f6f3;
+      --bg3:       #f1efe8;
+      --text:      #1a1a18;
+      --text2:     #5f5e5a;
+      --text3:     #888780;
+      --border:    rgba(0,0,0,0.12);
+      --border2:   rgba(0,0,0,0.22);
+      --radius:    8px;
+      --radius-lg: 12px;
+      --info-bg:   #e6f1fb;
+      --info-text: #0c447c;
+      --danger-bg: #fcebeb;
+      --danger-text: #791f1f;
+      --danger-border: rgba(163,45,45,0.3);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg:        #1c1c1a;
+        --bg2:       #242422;
+        --bg3:       #2c2c2a;
+        --text:      #e8e6df;
+        --text2:     #b4b2a9;
+        --text3:     #888780;
+        --border:    rgba(255,255,255,0.1);
+        --border2:   rgba(255,255,255,0.2);
+        --info-bg:   #042c53;
+        --info-text: #85b7eb;
+        --danger-bg: #501313;
+        --danger-text: #f09595;
+        --danger-border: rgba(240,149,149,0.3);
+      }
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg3);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    .container { max-width: 860px; margin: 0 auto; }
+
+    /* ── Header ── */
+    .header { margin-bottom: 28px; }
+    .header h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+    .header p  { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+
+    /* ── Input row ── */
+    .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .url-input {
+      flex: 1;
+      font-size: 13px;
+      padding: 9px 12px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      background: var(--bg2);
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .url-input:focus { border-color: #534AB7; }
+    .btn {
+      font-size: 13px;
+      padding: 9px 18px;
+      border: 0.5px solid var(--border2);
+      border-radius: var(--radius);
+      background: var(--bg2);
+      color: var(--text);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s;
+    }
+    .btn:hover  { background: var(--bg3); }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary {
+      background: #534AB7;
+      color: #fff;
+      border-color: #534AB7;
+    }
+    .btn-primary:hover { background: #3C3489; }
+
+    /* ── Example pills ── */
+    .examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 4px; }
+    .ex-label { font-size: 11px; color: var(--text3); }
+    .ex-pill {
+      font-size: 11px;
+      padding: 3px 10px;
+      border: 0.5px solid var(--border);
+      border-radius: 20px;
+      cursor: pointer;
+      color: var(--text2);
+      background: var(--bg2);
+      transition: all 0.12s;
+    }
+    .ex-pill:hover { border-color: var(--border2); color: var(--text); background: var(--bg3); }
+
+    /* ── Status ── */
+    .status {
+      font-size: 12px;
+      color: var(--text2);
+      padding: 10px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--border2);
+      border-top-color: #534AB7;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      flex-shrink: 0;
+    }
+    .error-box {
+      font-size: 12px;
+      color: var(--danger-text);
+      background: var(--danger-bg);
+      border: 0.5px solid var(--danger-border);
+      border-radius: var(--radius);
+      padding: 10px 14px;
+      line-height: 1.6;
+    }
+
+    /* ── API key notice ── */
+    .api-notice {
+      font-size: 11px;
+      color: var(--text3);
+      margin-top: 8px;
+      padding: 8px 10px;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--bg2);
+      line-height: 1.6;
+    }
+    .api-notice a { color: #534AB7; text-decoration: none; }
+    .api-notice a:hover { text-decoration: underline; }
+
+    /* ── Viz output ── */
+    #output { display: none; }
+
+    .viz-header { margin-bottom: 12px; }
+    .viz-title { font-size: 15px; font-weight: 500; margin-bottom: 2px; }
+    .viz-desc  { font-size: 12px; color: var(--text2); line-height: 1.5; }
+
+    /* ── SVG Flow ── */
+    .flow-svg-wrap { margin-bottom: 4px; overflow-x: auto; }
+    .flow-svg-wrap svg { display: block; }
+
+    /* ── Info Panel ── */
+    .info-panel {
+      border-radius: var(--radius-lg);
+      border: 0.5px solid var(--border);
+      padding: 12px 14px;
+      min-height: 180px;
+    }
+    .panel-title { font-size: 13px; font-weight: 500; margin-bottom: 4px; }
+    .panel-desc  { font-size: 12px; color: var(--text2); line-height: 1.6; margin-bottom: 6px; }
+    .ex-box {
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      margin: 8px 0;
+      font-size: 11px;
+      line-height: 1.7;
+      border-left: 3px solid;
+    }
+    .ex-box strong { font-weight: 500; }
+    .tip-box {
+      font-size: 11px;
+      color: var(--text3);
+      border-top: 0.5px solid var(--border);
+      margin-top: 8px;
+      padding-top: 6px;
+      line-height: 1.6;
+    }
+
+    /* ── Pills ── */
+    .pills-row { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+    .pill {
+      cursor: pointer;
+      border-radius: 20px;
+      padding: 4px 12px;
+      font-size: 11px;
+      border: 0.5px solid var(--border);
+      background: var(--bg2);
+      color: var(--text2);
+      transition: all 0.12s;
+      line-height: 1.8;
+    }
+    .pill:hover { background: var(--bg3); border-color: var(--border2); }
+    .pill.on { font-weight: 500; }
+
+    /* ── Sub-flow ── */
+    .sub-panel {
+      margin-top: 8px;
+      border-radius: var(--radius-lg);
+      border: 0.5px solid;
+      padding: 12px 14px;
+    }
+    .sub-title { font-size: 12px; font-weight: 500; margin-bottom: 3px; }
+    .sub-desc  { font-size: 12px; color: var(--text2); line-height: 1.6; }
+
+    /* ── Step row ── */
+    .step-row {
+      display: flex;
+      gap: 0;
+      margin-top: 8px;
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 0.5px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .step-item {
+      flex: 1;
+      min-width: 140px;
+      padding: 8px 10px;
+      border-right: 0.5px solid var(--border);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .step-item:last-child { border-right: none; }
+    .step-num   { font-weight: 700; font-size: 12px; display: block; margin-bottom: 2px; }
+    .step-label { font-weight: 500; font-size: 11px; display: block; margin-bottom: 2px; }
+    .step-desc  { font-size: 11px; color: var(--text2); display: block; }
+
+    /* ── Animations ── */
+    @keyframes spin    { to { transform: rotate(360deg); } }
+    @keyframes fadeIn  { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes dash    { to   { stroke-dashoffset: -18; } }
+    .fade { animation: fadeIn 0.2s ease-out; }
+    .fl   { stroke-dasharray: 5 4; animation: dash 1.3s linear infinite; }
+
+    /* ── Footer ── */
+    footer { text-align: center; font-size: 11px; color: var(--text3); margin-top: 32px; }
+    footer a { color: var(--text3); }
+
+    @media(max-width:540px){
+      .input-row { flex-direction: column; }
+      .step-item { min-width: 100%; border-right: none; border-bottom: 0.5px solid var(--border); }
+      .step-item:last-child { border-bottom: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>Doc Flow Visualiser</h1>
+    <p>Paste any documentation URL — Claude reads it and builds an interactive flowchart with annotated sub-flows, examples, and step-by-step explanations.</p>
+  </div>
+
+  <!-- Input card -->
+  <div class="card">
+    <!-- API key input -->
+    <div style="margin-bottom:12px">
+      <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">Anthropic API Key</label>
+      <input id="api-key" type="password" class="url-input" placeholder="sk-ant-..."
+        style="width:100%;font-family:monospace"/>
+      <div class="api-notice">
+        Your key is stored only in your browser's session memory — never sent anywhere except Anthropic's API.
+        Get yours at <a href="https://console.anthropic.com/keys" target="_blank">console.anthropic.com/keys</a>.
+        The server proxies requests to avoid CORS — your key travels only over HTTPS.
+      </div>
+    </div>
+
+    <!-- URL input -->
+    <label style="font-size:12px;color:var(--text2);display:block;margin-bottom:4px">Documentation URL</label>
+    <div class="input-row">
+      <input id="url-input" type="text" class="url-input"
+        placeholder="https://docs.example.com/some-page"
+        value="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html"
+        onkeydown="if(event.key==='Enter') go()"/>
+      <button class="btn btn-primary" onclick="go()" id="go-btn">Visualise →</button>
+    </div>
+
+    <!-- Examples -->
+    <div class="examples" style="margin-top:10px">
+      <span class="ex-label">Try:</span>
+      <span class="ex-pill" onclick="setUrl('https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/route-53-concepts.html')">AWS Route 53</span>
+      <span class="ex-pill" onclick="setUrl('https://docs.stripe.com/payments/payment-intents')">Stripe Payments</span>
+      <span class="ex-pill" onclick="setUrl('https://docs.github.com/en/actions/about-github-actions/understanding-github-actions')">GitHub Actions</span>
+      <span class="ex-pill" onclick="setUrl('https://kubernetes.io/docs/concepts/overview/')">Kubernetes</span>
+      <span class="ex-pill" onclick="setUrl('https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.html')">DynamoDB</span>
+    </div>
+
+    <!-- Status -->
+    <div id="status"></div>
+  </div>
+
+  <!-- Output -->
+  <div class="card" id="output">
+    <div class="viz-header">
+      <div class="viz-title" id="viz-title"></div>
+      <div class="viz-desc"  id="viz-desc"></div>
+    </div>
+    <div class="flow-svg-wrap" id="flow-svg"></div>
+    <div id="info-panel"></div>
+  </div>
+
+  <footer>
+    Doc Flow Visualiser · Powered by <a href="https://anthropic.com" target="_blank">Claude</a>
+  </footer>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "doc-flow-visualiser",
+  "version": "1.0.0",
+  "description": "Paste any documentation URL — Claude reads it and builds an interactive flowchart.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev":   "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "keywords": ["claude", "anthropic", "documentation", "visualiser", "flowchart"],
+  "license": "MIT"
+}
